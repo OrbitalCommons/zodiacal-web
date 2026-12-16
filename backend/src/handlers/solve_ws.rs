@@ -103,7 +103,7 @@ async fn run_solve_streaming(
         let solver_config = build_solver_config(&hints);
 
         let mut last_sent = Instant::now();
-        let (solution, stats) = zodiacal::solver::solve_with_callback(
+        let report = zodiacal::solver::solve_checked_with_callback(
             &sources,
             &index_refs,
             (w as f64, h as f64),
@@ -115,10 +115,10 @@ async fn run_solve_streaming(
                     last_sent = Instant::now();
                 }
             },
-        );
+        )?;
 
         drop(progress_tx); // Signal completion to the async side
-        Ok((solution, stats, w, h, sources.len()))
+        Ok((report.outcome, report.stats, w, h, sources.len()))
     });
 
     // Forward progress to WebSocket while solve runs
@@ -152,7 +152,7 @@ async fn run_solve_streaming(
     }
 
     match solution {
-        Some(sol) => {
+        zodiacal::solver::SolveOutcome::Solved(sol) => {
             let (ra_rad, dec_rad) = sol.wcs.field_center();
             let ra_deg = ra_rad.to_degrees();
             let dec_deg = dec_rad.to_degrees();
@@ -204,8 +204,8 @@ async fn run_solve_streaming(
                 "Plate solve succeeded"
             );
         }
-        None => {
-            let reason = if stats.timed_out {
+        outcome => {
+            let reason = if matches!(outcome, zodiacal::solver::SolveOutcome::TimedOut) {
                 "Solve timed out".to_string()
             } else {
                 format!(
