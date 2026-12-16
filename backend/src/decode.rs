@@ -2,7 +2,7 @@
 
 use anyhow::{Context, Result};
 use fitsio_pure::hdu::parse_fits;
-use fitsio_pure::image::{image_dimensions, read_image_data, ImageData};
+use fitsio_pure::image::{image_dimensions, read_image_physical_f32};
 use ndarray::Array2;
 
 /// Decode raw file bytes into a grayscale f32 image array.
@@ -40,29 +40,18 @@ fn decode_fits(bytes: &[u8]) -> Result<Array2<f32>> {
 
     // fitsio-pure preserves FITS axis order: [NAXIS1, NAXIS2, ...].
     // NAXIS1 (x/width) varies fastest in the pixel stream; ndarray uses (y, x).
-    // Higher dimensions select planes; the first plane uses these same axes.
     let (width, height) = (dims[0], dims[1]);
+    let plane_size = width
+        .checked_mul(height)
+        .context("FITS plane size overflow")?;
+    let mut pixels =
+        read_image_physical_f32(bytes, hdu).context("Failed to read FITS physical image data")?;
 
-    let img_data = read_image_data(bytes, hdu).context("Failed to read FITS image data")?;
+    // Preserve the first-plane policy for cubes of any dimensionality.
+    // The physical reader currently decodes the complete HDU before truncation.
+    pixels.truncate(plane_size);
 
-    let pixels = match img_data {
-        ImageData::F32(v) => v,
-        ImageData::F64(v) => v.iter().map(|&x| x as f32).collect(),
-        ImageData::I16(v) => v.iter().map(|&x| x as f32).collect(),
-        ImageData::I32(v) => v.iter().map(|&x| x as f32).collect(),
-        ImageData::I64(v) => v.iter().map(|&x| x as f32).collect(),
-        ImageData::U8(v) => v.iter().map(|&x| x as f32).collect(),
-    };
-
-    // For cubes, only use the first plane
-    let plane_size = height * width;
-    let plane_pixels = if pixels.len() > plane_size {
-        pixels[..plane_size].to_vec()
-    } else {
-        pixels
-    };
-
-    Array2::from_shape_vec((height, width), plane_pixels)
+    Array2::from_shape_vec((height, width), pixels)
         .context("FITS pixel count does not match dimensions")
 }
 
@@ -109,6 +98,57 @@ mod tests {
     }
 
     #[test]
+    fn unsigned_u16_scaling_and_axis_order() {
+        let raw = [-32768_i16, -32767, -1, 0, 1, 32767];
+        let data: Vec<_> = raw.into_iter().flat_map(i16::to_be_bytes).collect();
+        let bytes = fits_image(16, &[3, 2], &[("BZERO", "32768")], &data);
+        let image = decode_image(&bytes).unwrap();
+        assert_eq!(image.shape(), &[2, 3]);
+        assert_eq!(
+            image.as_slice().unwrap(),
+            &[0., 1., 32767., 32768., 32769., 65535.]
+        );
+        assert_eq!(image[[1, 0]], 32768.);
+    }
+
+    #[test]
+    fn scaled_float_and_nan() {
+        let data: Vec<_> = [1.5_f32, -2., f32::NAN, 4.]
+            .into_iter()
+            .flat_map(f32::to_be_bytes)
+            .collect();
+        let image = decode_fits(&fits_image(
+            -32,
+            &[2, 2],
+            &[("BSCALE", "2.5"), ("BZERO", "10")],
+            &data,
+        ))
+        .unwrap();
+        assert_eq!(image[[0, 0]], 13.75);
+        assert_eq!(image[[0, 1]], 5.);
+        assert!(image[[1, 0]].is_nan());
+        assert_eq!(image[[1, 1]], 20.);
+    }
+
+    #[test]
+    fn blank_is_masked_before_scaling() {
+        let data: Vec<_> = [-32768_i16, 0, 1, 2]
+            .into_iter()
+            .flat_map(i16::to_be_bytes)
+            .collect();
+        let image = decode_fits(&fits_image(
+            16,
+            &[2, 2],
+            &[("BSCALE", "2"), ("BZERO", "32768"), ("BLANK", "-32768")],
+            &data,
+        ))
+        .unwrap();
+        assert!(image[[0, 0]].is_nan());
+        assert_eq!(image[[0, 1]], 32768.);
+        assert_eq!(image[[1, 1]], 32772.);
+    }
+
+    #[test]
     fn first_plane_of_four_dimensional_cube() {
         let data: Vec<_> = (0_i16..24).flat_map(i16::to_be_bytes).collect();
         let image = decode_fits(&fits_image(16, &[3, 2, 2, 2], &[], &data)).unwrap();
@@ -125,6 +165,35 @@ mod tests {
         let image = decode_fits(&bytes).unwrap();
         assert_eq!(image.shape(), &[2, 3]);
         assert_eq!(image[[1, 2]], 6.);
+    }
+
+    #[test]
+    fn blank_padding_does_not_poison_source_extraction() {
+        use zodiacal::extraction::{extract_sources, ExtractionConfig};
+        let mut raw = vec![-32768_i16; 32 * 32];
+        for y in 8..24 {
+            for x in 8..24 {
+                raw[y * 32 + x] = 10;
+            }
+        }
+        for y in 14..17 {
+            for x in 14..17 {
+                raw[y * 32 + x] = 100;
+            }
+        }
+        let data: Vec<_> = raw.into_iter().flat_map(i16::to_be_bytes).collect();
+        let image = decode_fits(&fits_image(16, &[32, 32], &[("BLANK", "-32768")], &data)).unwrap();
+        for use_otsu in [false, true] {
+            let config = ExtractionConfig {
+                use_otsu,
+                ..Default::default()
+            };
+            let sources = extract_sources(&image, &config);
+            assert_eq!(sources.len(), 1);
+            assert_eq!((sources[0].x(), sources[0].y()), (15., 15.));
+            assert!(sources[0].flux().is_finite());
+            assert!(extract_sources(&Array2::from_elem((32, 32), f32::NAN), &config).is_empty());
+        }
     }
 
     #[test]
