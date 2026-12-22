@@ -724,7 +724,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -770,9 +770,9 @@ checksum = "5baebc0774151f905a1a2cc41989300b1e6fbb29aff0ceffa1064fdd3088d582"
 
 [[package]]
 name = "fitsio-pure"
-version = "0.30.1"
+version = "0.31.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b245a21f1143c2b1e40f2a229c85ff2a2c9bbc678c314e46fd4a94f9a679da8"
+checksum = "018caa63c2ccced353891a922e9c71c2511a4e6ba99454e2da6c9b027f454ef0"
 dependencies = [
  "bytemuck",
  "libm",
@@ -2751,7 +2751,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3087,6 +3087,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "sofars"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d22c969bc4a6b2f5049b8dec2ead6e608b7edd62f0d8e709a1846680a294ae7a"
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3100,18 +3106,18 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "starfield"
-version = "0.18.2"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "332899cf4d9303fb8610f642736154f9d02867dfb15aa9011b6f96a22cad6efb"
+checksum = "b9d4e9211218959cbb213b80bfcfeb09d4fa1e929f47fa386eae65165afd702a"
 dependencies = [
  "starfield-core",
 ]
 
 [[package]]
 name = "starfield-core"
-version = "0.18.2"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f85ba6a5c2276e3232290124160933382a342b1d12a5ea83127c309055b55b64"
+checksum = "b855ed6a7abc948c0321ece5336c8fcbcc16b62d276d54a92dfd39d18919305f"
 dependencies = [
  "base64",
  "byteorder",
@@ -3232,10 +3238,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.2",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4005,7 +4011,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4520,9 +4526,9 @@ checksum = "b8848ee67ecc8aedbaf3e4122217aff892639231befc6a1b58d29fff4c2cabaa"
 
 [[package]]
 name = "zodiacal"
-version = "1.2.0"
+version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2be7d5fe7db946ce1dc19d27dc7d0e8b7c0be92d06ff0d436fbd8091cc52e637"
+checksum = "f00236dad20a6543674dfa3d3368f76c7ad81828c7a31af04dd75d52f917cb5a"
 dependencies = [
  "bytemuck",
  "cdshealpix",
@@ -4534,6 +4540,7 @@ dependencies = [
  "rayon",
  "serde",
  "serde_json",
+ "sofars",
  "starfield",
  "web-time",
  "zip",
